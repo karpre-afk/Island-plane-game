@@ -1,7 +1,9 @@
 <!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Island Flight</title>
 <style>
 body{margin:0;overflow:hidden;font:600 14px system-ui;color:white;background:#68cafa}canvas{display:block}header,footer,article{position:absolute;left:50%;transform:translateX(-50%);background:#082c43df;padding:14px 22px;border-radius:16px;text-align:center;white-space:nowrap}header{top:20px;display:flex;gap:3vw;font: bold clamp(13px,2vw,21px) monospace}small{display:block;color:#83efe0;font:700 10px system-ui;letter-spacing:1px;margin-bottom:4px}footer{bottom:18px;font-size:clamp(10px,1.5vw,14px)}article{top:19%;font-size:22px}button{background:#ffdf66;color:#142f40;border:none;border-radius:10px;font:700 15px system-ui;padding:10px 20px;cursor:pointer;margin-top:10px}
-</style><header id=h></header><article id=m><small>ISLAND FLIGHT</small><span id=t>Fly through 8 rings</span><br><button id=b>Start flight · Space</button></article>
+#status{position:absolute;top:13%;width:100%;text-align:center;text-shadow:0 1px 5px #024;font:bold 18px monospace}
+@media(max-width:550px){header{gap:2vw;padding:10px}small{font-size:8px}article{top:26%}}
+</style><div id="status"></div><header id=h></header><article id=m><small>ISLAND FLIGHT</small><span id=t>Fly through 8 rings</span><p style="font-size:13px;color:#75efff">Blue arrows · 3s speed boost</p><p style="font-size:13px;color:#81ffaf">Green cans · +25% fuel</p><button id=b>Start flight · Space</button></article>
 <footer>← → Turn　 ↑ Climb　 ↓ Dive　 W / S Power　 P Pause　 R Reset</footer>
 <script>
 /*
@@ -75,9 +77,50 @@ for(let i=0;i<55;i++){
 let x=rnd()*2400-1200,z=400-rnd()*3000,y=220+rnd()*200
 for(let j=0;j<4;j++)blob(scene,white,x+j*34,y,z,60,18+rnd()*35,44)}
 let rings=[0,0,55,90,30,-60,-70,0].map((x,i)=>mesh(scene,new T.TorusGeometry(32,2,10,64),0xff9700,x,[95,120,143,110,85,110,145,115][i],-175-i*235))
+const notice=document.getElementById('status')
+let fuel,boost,refill
+const pickups=rings.map((ring,i)=>{
+  const item=new T.Group(), can=i%2===1
+  item.position.copy(i?rings[i-1].position:new T.Vector3(0,95,0)).lerp(ring.position,.5)
+  item.userData.can=can
+  const color=can?0x00da68:0x008aff
+  mesh(item,new T.TorusGeometry(12,.6,8,40),color,0,0,0).material.emissive.setHex(color)
+  if(can){
+    box(item,color,0,-1,0,10,12,5)
+    box(item,blue,-3,6,0,3,2,3)
+    box(item,color,2,7,0,5,1,2)
+    for(let x of [0,4]) box(item,color,x,6,0,1,2,2)
+    for(let side of [-1,1]){
+      box(item,white,0,-1,side*2.6,6,2,.3)
+      box(item,white,0,-1,side*2.6,2,6,.3)
+    }
+  }else{
+    for(let y of [-4,2])for(let sign of [-1,1]){
+      box(item,color,sign*3,y,0,9,3,2).rotation.z=-sign*.55
+    }
+  }
+  scene.add(item)
+  return item
+})
+function updatePickups(dt){
+  boost=Math.max(0,boost-dt)
+  refill=Math.max(0,refill-dt)
+  fuel=Math.max(0,fuel-dt*(1+2*power))
+  for(const item of pickups){
+    if(!item.visible || p.distanceTo(item.position)>15)continue
+    item.visible=false
+    if(item.userData.can){
+      fuel=Math.min(100,fuel+25)
+      refill=1.5
+    }else{
+      boost=3
+      v=Math.max(v,18+50*power+30)
+    }
+  }
+}
 let k={},mode,n,yaw,pitch,bank,power,v,last=0,p=plane.position
 function menu(state,title,label){mode=state;m.hidden=state==='fly';t.textContent=title;b.textContent=label}
-function reset(){p.set(0,95,0);yaw=pitch=bank=n=0;power=.6;v=48;rings.forEach(o=>o.visible=true);menu('ready','Fly through 8 rings','Start flight · Space')}
+function reset(){fuel=100;boost=refill=0;pickups.forEach(o=>o.visible=true);p.set(0,95,0);yaw=pitch=bank=n=0;power=.6;v=48;rings.forEach(o=>o.visible=true);menu('ready','Fly through 8 rings','Start flight · Space')}
 reset()
 function toggle(){if(mode==='fly')menu('pause','Paused','Resume · Space');else{if(mode==='end')reset();menu('fly','','')}}
 b.onclick=()=>{b.blur();toggle()}
@@ -92,9 +135,11 @@ power=T.MathUtils.clamp(power+axis('KeyW','KeyS')*dt*.4,0,1)
 bank+=(axis('ArrowRight','ArrowLeft')*.85-bank)*dt*4
 pitch+=(axis('ArrowUp','ArrowDown')*.46-pitch)*dt*4
 yaw+=bank*dt*.63
-v+=(18+50*power-15*pitch-v)*dt*.8
+updatePickups(dt)
+v+=((boost?30:0)+18+50*power-15*pitch-v)*dt*.8
 p.x+=Math.sin(yaw)*Math.cos(pitch)*v*dt;p.z-=Math.cos(yaw)*Math.cos(pitch)*v*dt;p.y+=(v*Math.sin(pitch)-Math.max(0,26-v)*2)*dt
-if(p.y<1||islands.some(([x,z,r])=>{let d=Math.hypot(x-p.x,z-p.z);return d<r&&p.y<Math.max(18,43-18*d/r,(r-d/.55)*.78)}))menu('end','Ground contact','Retry · Space')
+if(!fuel)menu("end","Out of fuel","Retry · Space")
+else if(p.y<1||islands.some(([x,z,r])=>{let d=Math.hypot(x-p.x,z-p.z);return d<r&&p.y<Math.max(18,43-18*d/r,(r-d/.55)*.78)}))menu('end','Ground contact','Retry · Space')
 else if(p.distanceTo(rings[n].position)<32&&Math.abs(p.z-rings[n].position.z)<3){rings[n++].visible=false;if(n===8)menu('end','Course complete!','Fly again · Space')}
 }
 plane.rotation.set(pitch,-yaw,-bank,'YXZ')
@@ -102,7 +147,10 @@ cam.position.set(p.x-22*Math.sin(yaw),p.y+6-13*pitch,p.z+22*Math.cos(yaw))
 cam.rotation.set(-.135+pitch*.64,-yaw,-bank*.14,'YXZ')
 let goal=rings[n],angle=goal?Math.atan2(goal.position.x-p.x,p.z-goal.position.z)-yaw:0
 if(goal)goal.material.emissive.setHex(0xff6900)
-h.innerHTML=['Speed','Altitude','Power','Rings','Target'].map((s,i)=>'<div><small>'+s.toUpperCase()+'</small>'+[Math.round(v*1.944)+' kt',Math.round(p.y)+' m',Math.round(power*100)+'%',n+'/8',goal?'<span style="display:inline-block;transform:rotate('+angle+'rad)">↑</span> '+Math.round(p.distanceTo(goal.position))+' m':'✓'][i]+'</div>').join('')
+notice.textContent=mode!=='fly'?'':refill?'✚ REFUELED':boost?'» BOOST '+boost.toFixed(1)+'s':fuel<20?'LOW FUEL':''
+cam.fov+=(60+boost*3-cam.fov)*dt*7
+cam.updateProjectionMatrix()
+h.innerHTML=['Speed' ,'Altitude','Power','Fuel','Rings','Target'].map((s,i)=>'<div><small>'+s.toUpperCase()+'</small>'+[Math.round(v*1.944)+' kt',Math.round(p.y)+' m',Math.round(power*100)+'%',Math.ceil(fuel)+'%',n+'/8',goal?'<span style="display:inline-block;transform:rotate('+angle+'rad)">↑</span> '+Math.round(p.distanceTo(goal.position))+' m':'✓'][i]+'</div>').join('')
 renderer.render(scene,cam);requestAnimationFrame(frame)}
 requestAnimationFrame(frame)
 </script>
