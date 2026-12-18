@@ -3,8 +3,31 @@
 body{margin:0;overflow:hidden;font:600 14px system-ui;color:white;background:#68cafa}canvas{display:block}header,footer,article{position:absolute;left:50%;transform:translateX(-50%);background:#082c43df;padding:14px 22px;border-radius:16px;text-align:center;white-space:nowrap}header{top:20px;display:flex;gap:3vw;font: bold clamp(13px,2vw,21px) monospace}small{display:block;color:#83efe0;font:700 10px system-ui;letter-spacing:1px;margin-bottom:4px}footer{bottom:18px;font-size:clamp(10px,1.5vw,14px)}article{top:19%;font-size:22px}button{background:#ffdf66;color:#142f40;border:none;border-radius:10px;font:700 15px system-ui;padding:10px 20px;cursor:pointer;margin-top:10px}
 #status{position:absolute;top:13%;width:100%;text-align:center;text-shadow:0 1px 5px #024;font:bold 18px monospace}
 @media(max-width:550px){header{gap:2vw;padding:10px}small{font-size:8px}article{top:26%}}
-</style><div id="status"></div><header id=h></header><article id=m><small>ISLAND FLIGHT</small><span id=t>Fly through 8 rings</span><p style="font-size:13px;color:#75efff">Blue arrows · 3s speed boost</p><p style="font-size:13px;color:#81ffaf">Green cans · +25% fuel</p><button id=b>Start flight · Space</button></article>
-<footer>← → Turn　 ↑ Climb　 ↓ Dive　 W / S Power　 P Pause　 R Reset</footer>
+
+body.ready :is(header,footer,#status){display:none}
+#hangar{position:absolute;inset:0;text-align:center;background:linear-gradient(#09365666,transparent 30%,transparent 48%,#04263799);overflow:auto}
+h1{font-size:clamp(28px,6vh,60px);letter-spacing:-.05em;margin:4vh 0 0;text-shadow:0 2px 14px #155b8055}
+#panel{margin:max(36vh,130px) auto 12px;width:min(460px,90vw);border-radius:22px;background:#082c43f5;padding:18px 8px;box-shadow:0 12px 40px #002a4340}
+#panel small{letter-spacing:2px;margin:6px 0}
+#panel button{margin:2px;padding:10px clamp(6px,2vw,18px);font-size:clamp(12px,3vw,15px)}
+#panel [aria-pressed]{background:#21435b;color:white;border:2px solid transparent}
+#panel [aria-pressed=true]{border-color:#81fbe8;background:#125568}
+#panel button:hover{filter:brightness(1.2)}
+#skins button:before{content:'';display:inline-block;width:12px;height:12px;background:var(--paint);border-radius:50%;margin-right:5px;vertical-align:-1px}
+#panel #start{width:90%;margin-top:12px}
+#panel p{font-size:12px;color:#c3deec;margin:10px 0 0}
+@media(max-height:650px){#panel{margin-top:max(35vh,115px);padding:6px}#panel button{padding:6px}h1{margin-top:1vh}}
+</style>
+<section id="hangar">
+<h1>Island Flight</h1>
+<div>Fly through 8 rings</div>
+<div id="panel">
+<small>PLANE MODEL</small><div id="models"></div>
+<small>SKIN</small><div id="skins"></div>
+<button id="start">Start flight　→　Space</button>
+<p>Blue arrows boost speed · Green cans refill fuel</p>
+</div></section><div id="status"></div><header id=h></header><article id=m><small>ISLAND FLIGHT</small><span id=t>Fly through 8 rings</span><p style="font-size:13px;color:#75efff">Blue arrows · 3s speed boost</p><p style="font-size:13px;color:#81ffaf">Green cans · +25% fuel</p><button id=b>Start flight · Space</button> <button id="back">Hangar · R</button></article>
+<footer>← → Turn　 ↑ Climb　 ↓ Dive　 W / S Power　 P Pause　 R Hangar</footer>
 <script>
 /*
 The MIT License
@@ -49,16 +72,65 @@ function box(parent,c,x,y,z,a,d,f){return mesh(parent,new T.BoxGeometry(a,d,f),c
 function blob(parent,c,x,y,z,a,d,f){let o=mesh(parent,new T.DodecahedronGeometry(1),c,x,y,z);o.scale.set(a,d,f);return o}
 let plane=new T.Group;scene.add(plane)
 const red=0xe83722,white=0xfffaf0,blue=0x143452
-blob(plane,red,0,0,0,.92,.89,4.4)
-blob(plane,blue,0,.6,-.65,.73,.77,1.65)
-box(plane,white,0,0,0,12,.23,1.74)
-box(plane,white,0,.27,3.35,4.5,.16,1)
-box(plane,red,0,.87,3.4,.22,1.7,1.1).rotation.x=.34
+const hangar=document.getElementById('hangar')
+const paints=[0xe83722,0x085ae6,0xffaa00]
+const aircraft=['Scout','Biplane','Jet'].map((name,index)=>{
+  const body=new T.Group()
+  body.name=name
+  plane.add(body)
+  if(index<2){
+blob(body,red,0,0,0,.92,.89,4.4)
+blob(body,blue,0,.6,-.65,.73,.77,1.65)
+box(body,white,0,0,0,12,.23,1.74)
+box(body,white,0,.27,3.35,4.5,.16,1)
+box(body,red,0,.87,3.4,.22,1.7,1.1).rotation.x=.34
 for(let s of [-1,1]){
-for(let x of [4,5.65])box(plane,red,x*s,0,0,x>5?.8:.32,.25,1.76)
-box(plane,red,2*s,.27,3.35,.52,.18,1.04)
-blob(plane,blue,s*1.1,-.8,0,.23,.41,.42)
-box(plane,blue,s*.9,-.45,0,.15,1,.15).rotation.z=s*.48}
+for(let x of [4,5.65])box(body,red,x*s,0,0,x>5?.8:.32,.25,1.76)
+box(body,red,2*s,.27,3.35,.52,.18,1.04)
+blob(body,blue,s*1.1,-.8,0,.23,.41,.42)
+box(body,blue,s*.9,-.45,0,.15,1,.15).rotation.z=s*.48}
+
+    if(index===1){
+      box(body,red,0,1.9,0,12,.2,1.8)
+      for(const side of [-1,1]){
+        for(const x of [2,4.8])box(body,blue,x*side,.95,0,.14,1.9,.14)
+        box(body,white,side*5,1.9,0,.6,.23,1.84)
+      }
+    }
+    blob(body,blue,0,0,-4,.45,.45,.55)
+    box(body,blue,0,0,-4.25,.18,3,.12).rotation.z=.55
+  }else{
+    blob(body,white,0,0,0,1,.85,5.6)
+    blob(body,blue,0,.65,-1.2,.72,.74,2)
+    for(const side of [-1,1]){
+      box(body,red,side*2.7,0,.55,7,.21,1.8).rotation.y=-side*.55
+      box(body,white,side*1.6,.1,3.55,3,.16,1).rotation.y=-side*.35
+      box(body,red,side*.95,.94,3.25,.16,2,1.45).rotation.set(.4,0,-side*.28)
+      blob(body,blue,side*.8,-.25,1.9,.59,.56,2.4)
+    }
+  }
+  for(const part of body.children)part.userData.paint=part.material.color.getHex()===red
+  return body
+})
+function choices(id,labels,apply){
+  const row=document.getElementById(id)
+  labels.forEach((label,i)=>{
+    const button=document.createElement('button')
+    button.textContent=label
+    if(id==='skins')button.style.setProperty('--paint','#'+paints[i].toString(16).padStart(6,'0'))
+    button.onclick=()=>{
+      for(const child of row.children)child.setAttribute('aria-pressed',String(child===button))
+      apply(i)
+    }
+    row.append(button)
+  })
+  row.firstChild.click()
+}
+choices('models',aircraft.map(a=>a.name),i=>aircraft.forEach((a,j)=>a.visible=i===j))
+choices('skins',['Coral','Ocean','Gold'],i=>{
+  for(const body of aircraft)for(const part of body.children)
+    if(part.userData.paint)part.material.color.setHex(paints[i])
+})
 box(scene,0x089ab8,0,-1,0,10000,2,10000)
 let seed=72,rnd=()=> (seed=seed*16807%2147483647)/2147483647
 let islands=[]
@@ -119,12 +191,18 @@ function updatePickups(dt){
   }
 }
 let k={},mode,n,yaw,pitch,bank,power,v,last=0,p=plane.position
-function menu(state,title,label){mode=state;m.hidden=state==='fly';t.textContent=title;b.textContent=label}
+function menu(state,title,label){mode=state
+hangar.hidden=state!=='ready'
+document.body.classList.toggle('ready',!hangar.hidden)
+m.hidden=state==='fly'||state==='ready'
+t.textContent=title;b.textContent=label}
 function reset(){fuel=100;boost=refill=0;pickups.forEach(o=>o.visible=true);p.set(0,95,0);yaw=pitch=bank=n=0;power=.6;v=48;rings.forEach(o=>o.visible=true);menu('ready','Fly through 8 rings','Start flight · Space')}
 reset()
 function toggle(){if(mode==='fly')menu('pause','Paused','Resume · Space');else{if(mode==='end')reset();menu('fly','','')}}
+document.getElementById('start').onclick=toggle
+document.getElementById('back').onclick=reset
 b.onclick=()=>{b.blur();toggle()}
-onkeydown=e=>{k[e.code]=1;if(e.repeat)return;if(e.code==='KeyR')reset();if(e.code==='Space'||e.code==='KeyP')toggle()}
+onkeydown=e=>{if(e.code==='Space')e.preventDefault();k[e.code]=1;if(e.repeat)return;if(e.code==='KeyR')reset();if(e.code==='Space'||(mode!=='ready'&&e.code==='KeyP'))toggle()}
 onkeyup=e=>k[e.code]=0
 onblur=()=>{k={};if(mode==='fly')toggle()}
 const axis=(a,b)=>(k[a]||0)-(k[b]||0)
@@ -151,6 +229,15 @@ notice.textContent=mode!=='fly'?'':refill?'✚ REFUELED':boost?'» BOOST '+boost
 cam.fov+=(60+boost*3-cam.fov)*dt*7
 cam.updateProjectionMatrix()
 h.innerHTML=['Speed' ,'Altitude','Power','Fuel','Rings','Target'].map((s,i)=>'<div><small>'+s.toUpperCase()+'</small>'+[Math.round(v*1.944)+' kt',Math.round(p.y)+' m',Math.round(power*100)+'%',Math.ceil(fuel)+'%',n+'/8',goal?'<span style="display:inline-block;transform:rotate('+angle+'rad)">↑</span> '+Math.round(p.distanceTo(goal.position))+' m':'✓'][i]+'</div>').join('')
+if(mode==='ready'){
+  const distance=Math.max(18,13/cam.aspect)
+  plane.rotation.y=.78+.32*Math.sin(now*.0008)
+  cam.position.set(0,p.y+distance*.38,-distance)
+  cam.lookAt(p)
+  cam.rotateX(-.16)
+  cam.fov=60
+  cam.updateProjectionMatrix()
+}
 renderer.render(scene,cam);requestAnimationFrame(frame)}
 requestAnimationFrame(frame)
 </script>
